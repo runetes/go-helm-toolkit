@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>go-helm-toolkit: run Helm from Go code and tests</title>
+  <meta name="description" content="A Go wrapper around the Helm 3 binary: download it, render and release charts, find charts in a tree, and apply rendered objects in tests.">
+  <meta name="theme-color" content="#1f9f74">
+  <link rel="canonical" href="https://go-helm-toolkit.runetes.dev/">
+  <link rel="icon" href="https://runetes.dev/assets/rune.svg" type="image/svg+xml">
+  <link rel="preload" href="https://runetes.dev/assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="https://runetes.dev/assets/fonts.css">
+  <link rel="stylesheet" href="https://runetes.dev/assets/style.css">
+  <link rel="stylesheet" href="https://runetes.dev/assets/docs.css">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="go-helm-toolkit: run Helm from Go code and tests">
+  <meta property="og:description" content="A Go wrapper around the Helm 3 binary, with a test helper that applies a rendered chart.">
+  <meta property="og:url" content="https://go-helm-toolkit.runetes.dev/">
+  <meta property="og:image" content="https://runetes.dev/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="https://runetes.dev/" aria-label="Runetes home">
+        <img src="https://runetes.dev/assets/rune.svg" alt="" width="24" height="24">
+        Runetes
+      </a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="https://runetes.dev/#writing">Writing</a>
+        <a href="https://runetes.dev/#open-source">Open source</a>
+      </nav>
+      <a class="button small" href="https://github.com/runetes/go-helm-toolkit">GitHub</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="docs-hero">
+      <div class="wrap">
+        <div>
+          <h1>go-helm-toolkit</h1>
+          <p class="lede">A Go wrapper around the Helm 3 command line. It downloads the binary for you, renders and releases charts, and applies a rendered chart to a Kubernetes client in tests.</p>
+          <div class="actions">
+            <a class="button primary" href="#start">Get started</a>
+            <a class="button" href="https://pkg.go.dev/github.com/runetes/go-helm-toolkit">Go reference</a>
+            <a class="button" href="https://github.com/runetes/go-helm-toolkit">View the source</a>
+          </div>
+          <p class="origin">A community fork of <a href="https://github.com/adevinta/go-helm-toolkit">adevinta/go-helm-toolkit</a>, maintained by Runetes. MIT.</p>
+        </div>
+        <figure class="terminal">
+          <figcaption>render a chart without installing Helm</figcaption>
+<pre><span class="note">// downloads Helm into .helm/bin/</span>
+h, err := helm.Default()
+if err != nil {
+    return err
+}
+manifests, err := h.Template("demo", "web",
+    "./my-chart", helm.Values("values.yaml"))</pre>
+        </figure>
+      </div>
+    </section>
+
+    <div class="wrap docs">
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ol>
+          <li><a href="#why">Why it exists</a></li>
+          <li><a href="#start">Get started</a></li>
+          <li><a href="#release">Releases and flags</a></li>
+          <li><a href="#charts">Read charts</a></li>
+          <li><a href="#test">Test a chart</a></li>
+          <li><a href="#api">API</a></li>
+          <li><a href="#limits">Limits</a></li>
+          <li><a href="#develop">Develop</a></li>
+        </ol>
+      </nav>
+
+      <article class="doc">
+        <section id="why">
+          <h2>Why it exists</h2>
+          <p>You want to render or install a chart from a Go program or test, without importing Helm's own Go packages and their dependency tree, and without asking every developer and CI runner to install the same Helm version first.</p>
+          <p>This library fetches a Helm release from <code>get.helm.sh</code> and runs it as a subprocess behind a Go interface.</p>
+        </section>
+
+        <section id="start">
+          <h2>Get started</h2>
+          <p>You need Go 1.22 or later, macOS or Linux, and network access to <code>get.helm.sh</code>. The repository has no tagged release, so <code>go get</code> pins a commit.</p>
+<pre><code><span class="prompt">$ </span>go get github.com/runetes/go-helm-toolkit</code></pre>
+          <p>This program prints the rendered manifests of a local chart:</p>
+<pre><code>package main
+
+import (
+	"io"
+	"log"
+	"os"
+
+	helm "github.com/runetes/go-helm-toolkit"
+)
+
+func main() {
+	h, err := helm.Default() // downloads Helm into .helm/bin/
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	manifests, err := h.Template("demo", "web", "./my-chart",
+		helm.Values("values.yaml"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	if _, err := io.Copy(os.Stdout, manifests); err != nil {
+		log.Fatal(err)
+	}
+}</code></pre>
+          <p>The arguments are namespace, release name and chart, in that order. The chart can be anything Helm accepts: a directory, an archive or <code>repo/name</code>.</p>
+          <p><code>Default()</code> downloads Helm v3.18.4 on every call, into <code>.helm/bin/</code> under the working directory. Call it once, keep the value and add <code>.helm/</code> to your <code>.gitignore</code>.</p>
+        </section>
+
+        <section id="release">
+          <h2>Releases and flags</h2>
+          <p><code>Install</code>, <code>Update</code>, <code>Delete</code> and <code>Test</code> act on the cluster your current kubeconfig points at, and stream Helm's output to your process.</p>
+<pre><code>package release
+
+import (
+	helm "github.com/runetes/go-helm-toolkit"
+)
+
+func kubeVersion(v string) helm.Flag {
+	return func() []string { return []string{"--kube-version", v} }
+}
+
+func release(h helm.Helm) error {
+	err := h.RepoAdd("examples", "https://helm.github.io/examples")
+	if err != nil {
+		return err
+	}
+	if err := h.RepoUpdate(); err != nil {
+		return err
+	}
+	// helm upgrade web examples/hello-world --namespace demo --install
+	err = h.Update("demo", "web", "examples/hello-world",
+		helm.UpgradeInstall())
+	if err != nil {
+		return err
+	}
+	return h.Delete("demo", "web")
+}
+
+func render(h helm.Helm) error {
+	_, err := h.Template("demo", "web", "./my-chart", kubeVersion("1.29.0"))
+	return err
+}
+
+func binary() helm.Helm {
+	return &amp;helm.Helm3{
+		Path:        "/usr/local/bin/helm",
+		GlobalFlags: []string{"--kube-context", "staging"},
+	}
+}</code></pre>
+          <p>Build a <code>Helm3</code> yourself, as <code>binary</code> does, to use an installed Helm or to pass flags to every command. A <code>Flag</code> is a function that returns arguments, so you can add any Helm flag the package lacks, as <code>kubeVersion</code> does.</p>
+          <div class="table">
+            <table>
+              <thead><tr><th scope="col">Flag</th><th scope="col">Adds</th></tr></thead>
+              <tbody>
+                <tr><td><code>Values(path)</code></td><td><code>--values path</code></td></tr>
+                <tr><td><code>Version(v)</code></td><td><code>--version v</code></td></tr>
+                <tr><td><code>UpgradeInstall()</code></td><td><code>--install</code>, for <code>Update</code></td></tr>
+                <tr><td><code>RepoUsername(u)</code></td><td><code>--username u</code></td></tr>
+                <tr><td><code>RepoPassword(p)</code></td><td><code>--password p</code>, visible in the process list</td></tr>
+                <tr><td><code>Debug()</code></td><td><code>--debug</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Two environment variables change what <code>Default()</code> and <code>Supported()</code> build:</p>
+          <div class="table">
+            <table>
+              <thead><tr><th scope="col">Variable</th><th scope="col">Meaning and default</th></tr></thead>
+              <tbody>
+                <tr><td><code>HELM3_API_VERSIONS</code></td><td>Comma-separated values passed to <code>Template</code> as <code>--api-versions</code>. Default <code>1.18.0</code>. It fills <code>.Capabilities.APIVersions</code> and does not set the Kubernetes version.</td></tr>
+                <tr><td><code>HELM3_VERSIONS</code></td><td>Comma-separated Helm versions that <code>Supported()</code> downloads. Default <code>v3.18.4</code>. It does not affect <code>Default()</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="charts">
+          <h2>Read charts</h2>
+          <p>Walk a repository, read each <code>Chart.yaml</code>, and list the values files under each chart's <code>tests/</code> directory. These functions need no Helm binary.</p>
+<pre><code>package main
+
+import (
+	"fmt"
+	"log"
+
+	helm "github.com/runetes/go-helm-toolkit"
+)
+
+func main() {
+	for dir := range helm.DiscoverChartDirs("charts") {
+		meta, err := helm.LoadMetadata(dir)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Println(meta.Name, meta.Version, dir)
+		fmt.Printf("apiVersion=%q appVersion=%q kubeVersion=%q\n",
+			meta.APIVersion, meta.AppVersion, meta.KubeVersion)
+
+		for values := range helm.DiscoverChartTests(dir) {
+			fmt.Println("  test values:", values)
+		}
+	}
+}</code></pre>
+          <div class="aside"><p><code>LoadMetadata</code> leaves <code>APIVersion</code>, <code>AppVersion</code>, <code>KubeVersion</code> and a dependency's <code>ImportValues</code> empty, even when <code>Chart.yaml</code> sets them. Parse the file yourself if you need those fields.</p></div>
+          <p>The files are read through <code>DefaultFileSystem</code> from <a href="https://github.com/runetes/go-system-toolkit">go-system-toolkit</a>, so tests can use an in-memory filesystem. Both discovery functions return an unbuffered channel: read it to the end, or its goroutine never exits.</p>
+        </section>
+
+        <section id="test">
+          <h2>Test a chart</h2>
+          <p><code>InstallFilteredHelmChart</code> from the <code>testutils</code> package renders a chart with <code>--include-crds</code>, passes the objects through your filters and creates or updates them with a controller-runtime client. A failure fails the test.</p>
+<pre><code>package chart_test
+
+import (
+	"context"
+	"testing"
+
+	helmtestutils "github.com/runetes/go-helm-toolkit/testutils"
+	k8stestutils "github.com/runetes/go-k8s-toolkit/testutils"
+	"github.com/stretchr/testify/assert"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+)
+
+func TestChartObjects(t *testing.T) {
+	c := fake.NewClientBuilder().Build()
+	name := ""
+	helmtestutils.InstallFilteredHelmChart(t, context.Background(), c,
+		"demo", "web", "./my-chart",
+		k8stestutils.ExtractObjectName(k8stestutils.WithKind("Deployment"), &amp;name),
+		k8stestutils.ExcludeObject(k8stestutils.WithKind("Secret")),
+	)
+	assert.Equal(t, "web", name)
+}</code></pre>
+          <p>The example passes for a <code>./my-chart</code> whose Deployment is named <code>{{ .Release.Name }}</code>. Filters come from <a href="https://pkg.go.dev/github.com/runetes/go-k8s-toolkit/testutils">go-k8s-toolkit/testutils</a>.</p>
+          <p>This is not a Helm install. No release is recorded, hooks and test pods are applied like any other object, and the namespace you pass only sets <code>.Release.Namespace</code>: it is not added to objects whose template omits it. The helper always calls <code>helm.Default()</code>, so each call downloads Helm.</p>
+        </section>
+
+        <section id="api">
+          <h2>API</h2>
+          <div class="table">
+            <table>
+              <thead><tr><th scope="col">Symbol</th><th scope="col">What it does</th></tr></thead>
+              <tbody>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-helm-toolkit#Helm"><code>Helm</code></a></td><td>The interface: <code>Template</code>, <code>Install</code>, <code>Update</code>, <code>Delete</code>, <code>Test</code>, <code>Package</code>, <code>UpdateDeps</code>, <code>RepoAdd</code>, <code>RepoUpdate</code>, <code>Version</code>, <code>Init</code> (does nothing).</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-helm-toolkit#Helm3"><code>Helm3</code></a></td><td>The implementation. Set <code>Path</code>, <code>APIVersions</code> and <code>GlobalFlags</code>.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-helm-toolkit#Default"><code>Default</code></a></td><td>Downloads <code>DefaultHelmVersion</code> and returns a <code>Helm</code>.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-helm-toolkit#Supported"><code>Supported</code></a></td><td>Returns a channel with one <code>Helm</code> per version in <code>HELM3_VERSIONS</code>, to test a chart against several.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-helm-toolkit#Download"><code>Download</code></a></td><td>Writes the Helm binary of a given version to a path.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-helm-toolkit#DiscoverChartDirs"><code>DiscoverChartDirs</code></a></td><td>Every directory holding a <code>Chart.yaml</code>, subcharts included.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-helm-toolkit#DiscoverChartTests"><code>DiscoverChartTests</code></a></td><td>Every <code>.yaml</code> file under a chart's <code>tests/</code>. Not <code>.yml</code>.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-helm-toolkit#LoadMetadata"><code>LoadMetadata</code></a></td><td>Decodes <code>Chart.yaml</code> into <a href="https://pkg.go.dev/github.com/runetes/go-helm-toolkit#Metadata"><code>Metadata</code></a>.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-helm-toolkit/testutils#InstallFilteredHelmChart"><code>testutils.InstallFilteredHelmChart</code></a></td><td>Applies a rendered chart in a test.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="limits">
+          <h2>Limits</h2>
+          <ul>
+            <li>Helm 3 only.</li>
+            <li><code>Download</code> does not verify a checksum or signature, and does not cache. A version that does not exist produces a gzip error rather than "not found".</li>
+            <li>Downloading does not work on Windows.</li>
+            <li><code>Supported()</code> silently skips versions that fail to download.</li>
+            <li>No method takes a <code>context.Context</code>, so you cannot cancel or time out a Helm command from Go.</li>
+            <li>Errors carry Helm's exit status. The message itself goes to your process's stderr.</li>
+            <li>There is no replacement hook for <code>Default()</code> inside <code>InstallFilteredHelmChart</code>: <code>SetDefaultHelm</code> and <code>ResetHooks</code> exist only in the library's own tests.</li>
+          </ul>
+        </section>
+
+        <section id="develop">
+          <h2>Develop and contribute</h2>
+<pre><code><span class="prompt">$ </span>git clone https://github.com/runetes/go-helm-toolkit
+<span class="prompt">$ </span>cd go-helm-toolkit
+<span class="prompt">$ </span>go test ./...</code></pre>
+          <p>The tests need network access: they download Helm, add a chart repository and look up every dependency's license on pkg.go.dev. A new dependency under a license outside the list in <code>license_test.go</code> fails the build.</p>
+          <p>Read the <a href="https://github.com/runetes/go-helm-toolkit/blob/main/CONTRIBUTING.md">contributing guide</a> before opening a pull request.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div>
+        <img src="https://runetes.dev/assets/rune.svg" alt="" width="32" height="32">
+        <p>Runetes comes from <b>ᚱ</b> Raidho, the rune of the journey, and <i>-netes</i>, for the platforms we ran.</p>
+      </div>
+      <ul>
+        <li><a href="https://runetes.dev/">runetes.dev</a></li>
+        <li><a href="https://github.com/runetes/go-helm-toolkit/issues">Report an issue</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>
