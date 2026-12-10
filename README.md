@@ -203,3 +203,8 @@ This toolkit depends on several sibling toolkits:
 ## License
 
 This project is part of the runetes toolkits.
+
+## Documentation
+
+<https://go-helm-toolkit.runetes.dev/>, built from [`site/`](site/) and published by
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml) on a push to `main`.
