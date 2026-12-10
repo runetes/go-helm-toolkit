@@ -1,16 +1,17 @@
-module github.com/adevinta/go-helm-toolkit
+module github.com/runetes/go-helm-toolkit
 
 go 1.22
 
 require (
-	github.com/adevinta/go-k8s-toolkit v0.0.0-20250801095221-4913318a1d64
-	github.com/adevinta/go-system-toolkit v0.0.0-20240912143443-133d8c380cfc
-	github.com/adevinta/go-testutils-toolkit v0.0.0-20240913074508-af35ec32d0a7
 	github.com/google/uuid v1.3.0
 	github.com/guseggert/pkggodev-client v0.0.0-20240318140526-cdb0034504cf
+	github.com/runetes/go-k8s-toolkit v0.0.0-20261210124257-335faf7f5e1a
+	github.com/runetes/go-system-toolkit v0.0.0-20261210124107-62caeb841d42
+	github.com/runetes/go-testutils-toolkit v0.0.0-20261210124132-8fbc03c9dcee
 	github.com/spf13/afero v1.8.2
 	github.com/stretchr/testify v1.8.4
 	golang.org/x/mod v0.12.0
+	golang.org/x/time v0.3.0
 	gopkg.in/yaml.v2 v2.4.0
 	k8s.io/api v0.29.0
 	k8s.io/apimachinery v0.29.0
@@ -20,7 +21,6 @@ require (
 
 require (
 	github.com/PuerkitoBio/goquery v1.7.1 // indirect
-	github.com/adevinta/go-log-toolkit v0.0.0-20241010122356-50ef5e036d19 // indirect
 	github.com/andybalholm/cascadia v1.2.0 // indirect
 	github.com/antchfx/htmlquery v1.2.4 // indirect
 	github.com/antchfx/xmlquery v1.3.7 // indirect
@@ -60,6 +60,7 @@ require (
 	github.com/prometheus/client_model v0.5.0 // indirect
 	github.com/prometheus/common v0.45.0 // indirect
 	github.com/prometheus/procfs v0.12.0 // indirect
+	github.com/runetes/go-log-toolkit v0.0.0-20261210124131-e5a18c931fd4 // indirect
 	github.com/saintfish/chardet v0.0.0-20120816061221-3af4cd4741ca // indirect
 	github.com/sirupsen/logrus v1.9.0 // indirect
 	github.com/spf13/pflag v1.0.5 // indirect
@@ -70,7 +71,6 @@ require (
 	golang.org/x/sys v0.16.0 // indirect
 	golang.org/x/term v0.15.0 // indirect
 	golang.org/x/text v0.14.0 // indirect
-	golang.org/x/time v0.3.0 // indirect
 	gomodules.xyz/jsonpatch/v2 v2.4.0 // indirect
 	google.golang.org/appengine v1.6.7 // indirect
 	google.golang.org/protobuf v1.31.0 // indirect

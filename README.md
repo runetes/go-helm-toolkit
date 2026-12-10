@@ -1,6 +1,6 @@
 # go-helm-toolkit
 
-HELM client helpers and wrappers used by other Adevinta tools & operators.
+HELM client helpers and wrappers used by other runetes tools & operators.
 
 ## Overview
 
@@ -20,7 +20,7 @@ The `go-helm-toolkit` is a Go library that provides a clean, type-safe interface
 ## Installation
 
 ```bash
-go get github.com/adevinta/go-helm-toolkit
+go get github.com/runetes/go-helm-toolkit
 ```
 
 ## Usage
@@ -34,7 +34,7 @@ import (
     "io"
     "log"
     
-    "github.com/adevinta/go-helm-toolkit"
+    "github.com/runetes/go-helm-toolkit"
 )
 
 func main() {
@@ -136,8 +136,8 @@ import (
     "context"
     "testing"
     
-    "github.com/adevinta/go-helm-toolkit"
-    "github.com/adevinta/go-helm-toolkit/testutils"
+    "github.com/runetes/go-helm-toolkit"
+    "github.com/runetes/go-helm-toolkit/testutils"
     "github.com/stretchr/testify/require"
 )
 
@@ -187,10 +187,10 @@ type Metadata struct {
 
 ## Dependencies
 
-This toolkit depends on several Adevinta internal packages:
-- `github.com/adevinta/go-k8s-toolkit` - Kubernetes utilities
-- `github.com/adevinta/go-system-toolkit` - System utilities
-- `github.com/adevinta/go-testutils-toolkit` - Testing utilities
+This toolkit depends on several sibling toolkits:
+- `github.com/runetes/go-k8s-toolkit` - Kubernetes utilities
+- `github.com/runetes/go-system-toolkit` - System utilities
+- `github.com/runetes/go-testutils-toolkit` - Testing utilities
 
 ## Contributing
 
@@ -202,4 +202,4 @@ This toolkit depends on several Adevinta internal packages:
 
 ## License
 
-This project is part of Adevinta's internal tooling ecosystem.
+This project is part of the runetes toolkits.
