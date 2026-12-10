@@ -1,210 +1,128 @@
 # go-helm-toolkit
 
-HELM client helpers and wrappers used by other runetes tools & operators.
+A Go wrapper around the Helm 3 command line. It downloads a Helm binary for you, renders and releases charts, finds charts in a directory tree, and applies a rendered chart to a Kubernetes client in tests. It does not import Helm's own Go packages.
 
-## Overview
+Maturity: Experimental ([what that means](https://runetes.dev/#maturity)).
 
-The `go-helm-toolkit` is a Go library that provides a clean, type-safe interface for interacting with Helm charts and repositories. It abstracts the complexity of Helm CLI operations and provides a consistent API for common Helm operations like installing, upgrading, templating, and managing charts.
+## Install
 
-## Features
+You need Go 1.22 or later, macOS or Linux, and network access to `get.helm.sh`. You do not need Helm installed. Releases and `Install`/`Update` need a reachable cluster.
 
-- **Helm 3 Support**: Full support for Helm 3.x operations
-- **Type-Safe Interface**: Clean Go interface for Helm operations
-- **Chart Discovery**: Utilities to discover and scan chart directories
-- **Metadata Loading**: Parse and work with Chart.yaml metadata
-- **Test Utilities**: Helper functions for testing Helm chart operations
-- **Repository Management**: Add and update Helm repositories
-- **Version Management**: Support for multiple Helm versions
-- **Flag System**: Flexible flag system for customizing Helm operations
-
-## Installation
-
-```bash
-go get github.com/runetes/go-helm-toolkit
+```sh
+go get github.com/runetes/go-helm-toolkit@latest
 ```
 
-## Usage
+There is no tagged release, so this records a pseudo-version of `main`.
 
-### Basic Operations
+## Render a chart
 
 ```go
 package main
 
 import (
-    "io"
-    "log"
-    
-    "github.com/runetes/go-helm-toolkit"
+	"io"
+	"log"
+	"os"
+
+	helm "github.com/runetes/go-helm-toolkit"
 )
 
 func main() {
-    // Get default Helm client
-    h, err := helm.Default()
-    if err != nil {
-        log.Fatal(err)
-    }
-    
-    // Template a chart
-    reader, err := h.Template("my-namespace", "my-release", "./my-chart")
-    if err != nil {
-        log.Fatal(err)
-    }
-    
-    // Install a chart
-    err = h.Install("my-namespace", "my-release", "./my-chart", 
-        helm.Values("values.yaml"),
-        helm.Version("1.0.0"))
-    if err != nil {
-        log.Fatal(err)
-    }
-    
-    // Upgrade a chart
-    err = h.Update("my-namespace", "my-release", "./my-chart")
-    if err != nil {
-        log.Fatal(err)
-    }
-    
-    // Delete a release
-    err = h.Delete("my-namespace", "my-release")
-    if err != nil {
-        log.Fatal(err)
-    }
+	h, err := helm.Default() // downloads Helm into ./.helm/bin/
+	if err != nil {
+		log.Fatal(err)
+	}
+	// namespace, release name, chart (directory, archive or repo/name)
+	manifests, err := h.Template("demo", "web", "./my-chart")
+	if err != nil {
+		log.Fatal(err)
+	}
+	if _, err := io.Copy(os.Stdout, manifests); err != nil {
+		log.Fatal(err)
+	}
+
+	for dir := range helm.DiscoverChartDirs(".") {
+		meta, err := helm.LoadMetadata(dir)
+		if err != nil {
+			log.Fatal(err)
+		}
+		log.Println(meta.Name, meta.Version, dir)
+	}
 }
 ```
 
-### Repository Operations
+`Default()` downloads Helm v3.18.4 on every call. Call it once, keep the value, and add `.helm/` to your `.gitignore`.
+
+To release instead of render, use the same arguments with `h.Install`, or `h.Update("demo", "web", "./my-chart", helm.UpgradeInstall())`, and `h.Delete("demo", "web")`. They act on the cluster of your current kubeconfig.
+
+## Test a chart
+
+`InstallFilteredHelmChart` renders the chart with `--include-crds`, applies your filters and creates or updates the objects with a controller-runtime client. This test passes for a chart whose Deployment is named `{{ .Release.Name }}`:
 
 ```go
-// Add a repository
-err := h.RepoAdd("stable", "https://kubernetes-charts.storage.googleapis.com",
-    helm.RepoUsername("user"),
-    helm.RepoPassword("pass"))
-
-// Update repositories
-err := h.RepoUpdate()
-```
-
-### Chart Discovery
-
-```go
-// Discover all charts in a directory
-for chartDir := range helm.DiscoverChartDirs("/path/to/charts") {
-    fmt.Printf("Found chart: %s\n", chartDir)
-}
-
-// Discover test files in a chart
-for testFile := range helm.DiscoverChartTests("/path/to/chart") {
-    fmt.Printf("Found test: %s\n", testFile)
-}
-```
-
-### Metadata Operations
-
-```go
-// Load chart metadata
-metadata, err := helm.LoadMetadata("/path/to/chart")
-if err != nil {
-    log.Fatal(err)
-}
-
-fmt.Printf("Chart name: %s\n", metadata.Name)
-fmt.Printf("Chart version: %s\n", metadata.Version)
-```
-
-### Using Flags
-
-The toolkit provides a flexible flag system for customizing Helm operations:
-
-```go
-// Available flags
-helm.Debug()                    // Enable debug output
-helm.UpgradeInstall()           // Install if not exists
-helm.Values("values.yaml")      // Specify values file
-helm.RepoUsername("user")       // Repository username
-helm.RepoPassword("pass")       // Repository password
-helm.Version("1.0.0")          // Specify chart version
-```
-
-### Testing
-
-The toolkit includes test utilities for writing Helm chart tests:
-
-```go
-package main
+package chart_test
 
 import (
-    "context"
-    "testing"
-    
-    "github.com/runetes/go-helm-toolkit"
-    "github.com/runetes/go-helm-toolkit/testutils"
-    "github.com/stretchr/testify/require"
+	"context"
+	"testing"
+
+	helmtestutils "github.com/runetes/go-helm-toolkit/testutils"
+	k8stestutils "github.com/runetes/go-k8s-toolkit/testutils"
+	"github.com/stretchr/testify/assert"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-func TestChartInstallation(t *testing.T) {
-    h, err := helm.Default()
-    require.NoError(t, err)
-    
-    // Install and test a chart
-    helmtestutils.InstallFilteredHelmChart(t, context.Background(), client, 
-        "test-namespace", "release-name", "examples/hello-world", 
-        k8stestutils.ExtractObjectName(k8stestutils.WithKind("Deployment"), &name))
+func TestChartObjects(t *testing.T) {
+	c := fake.NewClientBuilder().Build()
+	name := ""
+	helmtestutils.InstallFilteredHelmChart(t, context.Background(), c,
+		"demo", "web", "./my-chart",
+		k8stestutils.ExtractObjectName(k8stestutils.WithKind("Deployment"), &name),
+		k8stestutils.ExcludeObject(k8stestutils.WithKind("Secret")),
+	)
+	assert.Equal(t, "web", name)
 }
 ```
 
-## API Reference
+It is not a Helm install: no release is recorded, hooks and test pods are applied like other objects, and the namespace is not added to templates that omit it.
 
-### Core Interface
+## Main functions
 
-```go
-type Helm interface {
-    Template(namespace, release, chart string, flags ...Flag) (io.Reader, error)
-    Install(namespace, release, chart string, flags ...Flag) error
-    Update(namespace, release, chart string, flags ...Flag) error
-    Package(chart string, flags ...Flag) error
-    UpdateDeps(chart string) error
-    Test(namespace, release string) error
-    Delete(namespace, release string) error
-    Init() error
-    RepoAdd(name, url string, flags ...Flag) error
-    RepoUpdate() error
-    Version() string
-}
-```
+| Function | What it does |
+| --- | --- |
+| `Default`, `Supported` | A `Helm` for v3.18.4, or a channel with one per version in `HELM3_VERSIONS`. |
+| `Helm` methods | `Template`, `Install`, `Update`, `Delete`, `Test`, `Package`, `UpdateDeps`, `RepoAdd`, `RepoUpdate`, `Version`, `Init` (does nothing). |
+| `Helm3{Path, APIVersions, GlobalFlags}` | Use an installed Helm, or pass flags to every command. |
+| `Values`, `Version`, `UpgradeInstall`, `RepoUsername`, `RepoPassword`, `Debug` | Flags. A `Flag` is a `func() []string`, so you can write your own. |
+| `DiscoverChartDirs`, `DiscoverChartTests` | Directories with a `Chart.yaml`; `.yaml` files under a chart's `tests/`. |
+| `LoadMetadata` | Decode `Chart.yaml`. |
+| `Download` | Write the Helm binary of a given version to a path. |
 
-### Metadata Types
+`HELM3_API_VERSIONS` (default `1.18.0`) is passed to `Template` as `--api-versions`. It does not set the Kubernetes version.
 
-```go
-type Metadata struct {
-    Name        string                 `json:"name,omitempty"`
-    Version     string                 `json:"version,omitempty"`
-    Description string                 `json:"description,omitempty"`
-    APIVersion  string                 `json:"apiVersion,omitempty"`
-    AppVersion  string                 `json:"appVersion,omitempty"`
-    // ... other fields
-}
-```
+## Known limitations
 
-## Dependencies
-
-This toolkit depends on several sibling toolkits:
-- `github.com/runetes/go-k8s-toolkit` - Kubernetes utilities
-- `github.com/runetes/go-system-toolkit` - System utilities
-- `github.com/runetes/go-testutils-toolkit` - Testing utilities
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests for new functionality
-5. Submit a pull request
-
-## License
-
-This project is part of the runetes toolkits.
+- **`LoadMetadata` returns empty `APIVersion`, `AppVersion`, `KubeVersion`** and dependency `ImportValues`, even when `Chart.yaml` sets them.
+- `Download` verifies no checksum or signature and does not cache. A version that does not exist produces a gzip error.
+- Downloading does not work on Windows. `Supported()` silently skips versions that fail to download.
+- No method takes a `context.Context`. Helm's error message goes to your stderr; the returned error has only the exit status.
+- `RepoPassword` puts the password on the command line, visible in the process list.
+- Both discovery functions return an unbuffered channel. Read it to the end or the goroutine leaks.
+- `InstallFilteredHelmChart` always calls `Default()`, so every call downloads Helm.
 
 ## Documentation
 
-<https://go-helm-toolkit.runetes.dev/>, built from [`site/`](site/) and published by
-[`.github/workflows/pages.yml`](.github/workflows/pages.yml) on a push to `main`.
+- <https://go-helm-toolkit.runetes.dev/> (source: [`site/index.html`](site/index.html))
+- <https://pkg.go.dev/github.com/runetes/go-helm-toolkit> and [`/testutils`](https://pkg.go.dev/github.com/runetes/go-helm-toolkit/testutils)
+
+## Develop
+
+```sh
+go test ./...
+```
+
+The tests need network access: they download Helm, add a chart repository and look up each dependency's licence on pkg.go.dev. A dependency under a licence that `license_test.go` does not allow fails the build. On Apple Silicon `TestDownload` fails, because it fetches Helm v3.3.4, which has no darwin/arm64 build. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence
+
+MIT, see [LICENSE](LICENSE) and [DISCLAIMER.md](DISCLAIMER.md). A community fork of [adevinta/go-helm-toolkit](https://github.com/adevinta/go-helm-toolkit), maintained by Runetes.
