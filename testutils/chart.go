@@ -3,10 +3,10 @@ package testutils
 import (
 	"context"
 
-	helm "github.com/adevinta/go-helm-toolkit"
-	k8s "github.com/adevinta/go-k8s-toolkit"
-	k8stestutils "github.com/adevinta/go-k8s-toolkit/testutils"
-	testutils "github.com/adevinta/go-testutils-toolkit"
+	helm "github.com/runetes/go-helm-toolkit"
+	k8s "github.com/runetes/go-k8s-toolkit"
+	k8stestutils "github.com/runetes/go-k8s-toolkit/testutils"
+	testutils "github.com/runetes/go-testutils-toolkit"
 	"github.com/stretchr/testify/require"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )

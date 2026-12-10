@@ -5,9 +5,9 @@ import (
 	"os"
 	"testing"
 
-	helm "github.com/adevinta/go-helm-toolkit"
-	system "github.com/adevinta/go-system-toolkit"
-	testutils "github.com/adevinta/go-testutils-toolkit"
+	helm "github.com/runetes/go-helm-toolkit"
+	system "github.com/runetes/go-system-toolkit"
+	testutils "github.com/runetes/go-testutils-toolkit"
 	"github.com/google/uuid"
 	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"

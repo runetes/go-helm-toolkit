@@ -1,7 +1,7 @@
 package testutils
 
 import (
-	helm "github.com/adevinta/go-helm-toolkit"
+	helm "github.com/runetes/go-helm-toolkit"
 )
 
 var (
